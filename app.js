@@ -10,6 +10,11 @@ async function init() {
   if (sb) {
     const { data } = await sb.auth.getSession();
     user = data.session?.user || null;
+    if (!user) {
+      const g = await sb.auth.signInAnonymously();
+      user = g.data?.user || null;
+      if (g.error) window.guestError = g.error.message;
+    }
     sb.auth.onAuthStateChange((_e, s) => { user = s?.user || null; renderNav(); });
   }
   addEventListener("hashchange", route);
@@ -19,7 +24,7 @@ function renderNav() {
   const path = location.hash.slice(1) || "/";
   const a = (h, t) => `<a href="#${h}" ${path === h ? 'aria-current="page"' : ""}>${t}</a>`;
   $("#nav").innerHTML = user
-    ? a("/dashboard", "Dashboard") + a("/practice", "Practice") + a("/analysis", "AI Analysis") + a("/vocab", "Vocabulary") + a("/mistakes", "Mistakes") + a("/progress", "Progress") + a("/profile", "Profile") + `<button id="out">Log out</button>`
+    ? a("/dashboard", "Dashboard") + a("/practice", "Practice") + a("/analysis", "AI Analysis") + a("/vocab", "Vocabulary") + a("/mistakes", "Mistakes") + a("/progress", "Progress") + a("/profile", "Profile") + (user.is_anonymous ? "" : `<button id="out">Log out</button>`)
     : a("/", "Home") + a("/auth", "Log in");
   const o = $("#out");
   if (o) o.onclick = async () => { await sb.auth.signOut(); location.hash = "#/"; };
@@ -30,6 +35,7 @@ async function route() {
   clearInterval(window.__tm);
   renderNav();
   $("#app").innerHTML = "";
+  if (configured && !user && window.guestError) { $("#app").innerHTML = `<div class="msg err">Guest access is not switched on. In Supabase, open Authentication, then Sign In / Providers, and turn on <b>Allow anonymous sign-ins</b>. (${esc(window.guestError)})</div>`; return; }
   if (!configured) { $("#app").innerHTML = `<div class="msg err"><b>Setup needed.</b> Add your Supabase URL and anon key to <code>config.js</code>. See README.md.</div>`; if (path !== "/") return; }
   try { await (routes[path] || landing)(); } catch (e) { $("#app").innerHTML += `<div class="msg err">Something went wrong: ${esc(e.message)}</div>`; }
   $("#app").focus();
